@@ -179,3 +179,31 @@ details ul { margin: 0.4rem 0; padding-left: 1.2rem; line-height: 1.5; }
 .kf-block .kf-working { color: var(--muted); }
 .elem-row td { background: var(--navy); color: #fff; font-weight: 800; letter-spacing: 0.03em; padding: 0.45rem 0.4rem !important; border-left: none !important; }
 .tab-warn { color: var(--warn) !important; }
+
+/* Free auto takeoff */
+.modal-xwide { max-width: 860px; }
+.free-pill { font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; background: #dcfce7; color: var(--ok); vertical-align: 2px; margin-left: 0.3rem; }
+.kf-form { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.5rem 0; }
+.kf-form fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem 0.75rem 0.75rem; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.6rem; }
+.kf-form legend { font-weight: 800; color: var(--navy); font-size: 0.85rem; padding: 0 0.3rem; }
+.kf-field { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.45rem 0.5rem; border-radius: 8px; background: var(--bg); }
+.kf-field.src-assumed { background: #fff7ed; outline: 1px solid #fed7aa; }
+.kf-label { font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
+.kf-input { display: flex; align-items: center; gap: 0.35rem; }
+.kf-input input { font: inherit; width: 100%; min-height: 36px; padding: 0.2rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.kf-input em { font-style: normal; color: var(--muted); font-size: 0.8rem; min-width: 1.2rem; }
+.kf-note { font-size: 0.72rem; color: var(--muted); line-height: 1.35; }
+.src-badge { display: inline-block; font-size: 0.62rem; font-weight: 800; padding: 0.08rem 0.35rem; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+.src-badge.text { background: #dcfce7; color: var(--ok); }
+.src-badge.ocr { background: #dbeafe; color: #1d4ed8; }
+.src-badge.assumed { background: #ffedd5; color: var(--warn); }
+.src-badge.engineer { background: var(--navy-50); color: var(--navy); }
+.kf-form fieldset.table-fieldset { display: block; }
+.open-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 0.5rem; }
+.open-table th { text-align: left; font-size: 0.72rem; color: var(--muted); padding: 0.2rem; }
+.open-table td { padding: 0.2rem; }
+.open-table input, .open-table select { font: inherit; width: 100%; min-height: 32px; padding: 0.1rem 0.35rem; border: 1px solid var(--line); border-radius: 6px; }
+.open-table tr.src-assumed td { background: #fff7ed; }
+.open-table td:last-child { white-space: nowrap; display: flex; gap: 0.4rem; align-items: center; }
+.small-btn { min-height: 34px; font-size: 0.85rem; }
+.sticky-actions { position: sticky; bottom: -1.25rem; background: #fff; padding: 0.75rem 0; margin-bottom: -0.5rem; align-items: center; }

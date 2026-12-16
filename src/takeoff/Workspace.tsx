@@ -20,6 +20,7 @@ import { collectDrawing, track, trackSessionStart } from '../lib/telemetry';
 import { hasConsent } from '../lib/consent';
 import ConsentDialog from '../components/ConsentDialog';
 import AutoDialog, { VIEW_LABEL } from './AutoDialog';
+import FreeDialog from './FreeDialog';
 import { guestStore, type WorkspaceStore } from './store';
 import Panel, { type PanelTab } from './Panel';
 import './workspace.css';
@@ -43,7 +44,8 @@ type Dialog =
   | { kind: 'scale'; pts: [Pt, Pt] | null }
   | { kind: 'depth'; points: Pt[] }
   | { kind: 'export' }
-  | { kind: 'consent'; files: File[]; camera: boolean; then?: 'auto' }
+  | { kind: 'consent'; files: File[]; camera: boolean; then?: 'auto' | 'free' }
+  | { kind: 'free'; edit?: boolean }
   | { kind: 'auto'; rerun?: boolean }
   | null;
 
@@ -466,7 +468,7 @@ export default function Workspace({ store = guestStore, status, projectName = ''
       {/* Toolbar — each former "feature" is now a button */}
       <div className="ws-toolbar" role="toolbar" aria-label="Takeoff tools">
         <ToolGroup label="Auto">
-          <TBtn icon="spark" label="Auto takeoff" disabled={!doc.sheets.length} onClick={() => setDialog(hasConsent() ? { kind: 'auto' } : { kind: 'consent', files: [], camera: false, then: 'auto' })} primary />
+          <TBtn icon="spark" label="Auto takeoff" disabled={!doc.sheets.length} onClick={() => setDialog(hasConsent() ? { kind: 'free' } : { kind: 'consent', files: [], camera: false, then: 'free' })} primary />
         </ToolGroup>
         <ToolGroup label="Drawing">
           <TBtn icon="upload" label="Upload" onClick={() => fileRef.current?.click()} />
@@ -644,7 +646,11 @@ export default function Workspace({ store = guestStore, status, projectName = ''
           answerQuery={(id, answer) =>
             commit((d) => (d.auto ? { ...d, auto: { ...d.auto, queries: d.auto.queries.map((q) => (q.id === id ? { ...q, answer } : q)) } } : d))
           }
-          onRerun={() => setDialog(hasConsent() ? { kind: 'auto', rerun: true } : { kind: 'consent', files: [], camera: false, then: 'auto' })}
+          onRerun={() =>
+            doc.auto?.mode === 'free'
+              ? setDialog({ kind: 'free', edit: true })
+              : setDialog(hasConsent() ? { kind: 'auto', rerun: true } : { kind: 'consent', files: [], camera: false, then: 'auto' })
+          }
         />
       </div>
 
@@ -682,6 +688,25 @@ export default function Workspace({ store = guestStore, status, projectName = ''
           }}
         />
       )}
+      {dialog?.kind === 'free' && (
+        <FreeDialog
+          doc={doc}
+          urls={urls}
+          activeId={activeId}
+          edit={dialog.edit}
+          onClose={() => setDialog(null)}
+          onUseAI={() => setDialog({ kind: 'auto' })}
+          onViews={(views, facts, sheetIds) => {
+            commit((d) => ({ ...d, auto: { ...(d.auto ?? { keyFigures: [], queries: [], summary: '', runAt: '' }), views, facts, sheetIds } }));
+            setShowViews(true);
+          }}
+          onApply={(ms, categories, auto) => {
+            commit((d) => ({ ...d, categories, auto, measurements: [...d.measurements.filter((m) => m.source !== 'auto'), ...ms] }));
+            setDialog(null);
+            setPanelTab(auto.queries.length ? 'queries' : 'dims');
+          }}
+        />
+      )}
       {dialog?.kind === 'auto' && (
         <AutoDialog
           doc={doc}
@@ -716,7 +741,7 @@ export default function Workspace({ store = guestStore, status, projectName = ''
           onCancel={() => setDialog(null)}
           onAccepted={() => {
             const { files, camera, then } = dialog;
-            setDialog(then === 'auto' ? { kind: 'auto' } : null);
+            setDialog(then === 'auto' ? { kind: 'auto' } : then === 'free' ? { kind: 'free' } : null);
             trackSessionStart();
             if (files.length) onFiles(files, camera);
           }}

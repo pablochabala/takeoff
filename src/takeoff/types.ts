@@ -1,3 +1,4 @@
+import type { QuickInputs } from './free/engine';
 export type Pt = { x: number; y: number };
 
 /** Real-world metres represented by one image pixel. */
@@ -79,6 +80,10 @@ export type KeyFigure = { label: string; value: number; unit: string; working: s
 export type AutoQuery = { id: string; question: string; why: string; ref: string; assumed: string; affects: string; answer?: string };
 
 export type AutoState = {
+  /** 'free' = on-device reader + rule engine (no API key); 'ai' = Claude. */
+  mode?: 'free' | 'ai';
+  /** Free mode: the key figures the takeoff was calculated from (editable). */
+  inputs?: QuickInputs;
   views: AutoView[];
   facts: string[];
   keyFigures: KeyFigure[];

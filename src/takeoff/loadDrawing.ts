@@ -23,7 +23,8 @@ async function loadPdf(file: File, onProgress?: (msg: string) => void): Promise<
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    // 'print' intent renders without requestAnimationFrame, so uploads keep going in a background tab.
+    await page.render({ canvasContext: ctx, viewport: vp, intent: 'print' }).promise;
     const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'));
     const text = await extractText(page, vp);
     out.push({

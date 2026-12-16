@@ -319,6 +319,29 @@ function Queries({ queries, doc, answer, onRerun }: { queries: AutoQuery[]; doc:
     setDrafts({});
   };
   const uses = (id: string) => doc.measurements.filter((m) => m.queryIds?.includes(id)).map((m) => m.name);
+  if (doc.auto?.mode === 'free') {
+    return (
+      <div className="queries">
+        <p className="small muted">
+          These figures were not found on the drawings, so typical values were used. Check them against the drawings, correct them in the key figures, and the
+          takeoff is recalculated instantly.
+        </p>
+        {queries.map((q) => (
+          <div key={q.id} className="query">
+            <div className="query-head">
+              <span className="query-id">{q.id}</span>
+              <strong>{q.question}</strong>
+            </div>
+            {q.why && <p className="muted">{q.why}</p>}
+            <p><span className="muted">Assumed:</span> {q.assumed}{q.ref ? <span className="muted"> · see {q.ref}</span> : null}</p>
+            <p className="muted small">Affects: {uses(q.id).join(', ') || q.affects || '—'}</p>
+          </div>
+        ))}
+        {!queries.length && <p className="ok-text">No open queries — every figure was read from the drawings or confirmed.</p>}
+        <button className="btn btn-accent" onClick={onRerun}>Edit key figures &amp; recalculate</button>
+      </div>
+    );
+  }
   return (
     <div className="queries">
       <p className="small muted">
