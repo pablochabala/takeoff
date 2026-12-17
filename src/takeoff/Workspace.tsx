@@ -231,7 +231,7 @@ export default function Workspace({ store = guestStore, status, projectName = ''
       setUrls(nextUrls);
       commit((d) => ({ ...d, sheets: [...d.sheets, ...loaded.map((l) => l.meta)] }));
       setActiveId(loaded[0].meta.id);
-      if (loaded.some((l) => !l.meta.pxPerPaperMm)) setTool('scale');
+      if (loaded.some((l) => !l.meta.pxPerPaperMm && !l.meta.scale)) setTool('scale');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read that file.');
     } finally {
@@ -462,7 +462,7 @@ export default function Workspace({ store = guestStore, status, projectName = ''
 
   return (
     <div className="ws">
-      <input ref={fileRef} type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
+      <input ref={fileRef} type="file" accept="application/pdf,image/png,image/jpeg,.dxf,.dwg" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onFiles(e.target.files, true); e.target.value = ''; }} />
 
       {/* Toolbar — each former "feature" is now a button */}
@@ -509,6 +509,7 @@ export default function Workspace({ store = guestStore, status, projectName = ''
         <ToolGroup label="Results">
           <TBtn icon="sheet" label="Dim. paper" active={panelTab === 'dims'} onClick={() => setPanelTab('dims')} />
           <TBtn icon="boq" label="BOQ" active={panelTab === 'boq'} onClick={() => setPanelTab('boq')} />
+          <TBtn icon="blocks" label="Materials" active={panelTab === 'materials'} onClick={() => setPanelTab('materials')} />
           <TBtn icon="download" label="Export" disabled={!doc.measurements.length} onClick={() => { track('export_clicked', { measurements: doc.measurements.length }); setDialog({ kind: 'export' }); }} primary />
         </ToolGroup>
       </div>
@@ -548,7 +549,7 @@ export default function Workspace({ store = guestStore, status, projectName = ''
               <div className="ws-drop">
                 <svg width="48" height="48" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 <h3>Drop a drawing here</h3>
-                <p className="muted">PDF (every page becomes a sheet), PNG or JPG</p>
+                <p className="muted">AutoCAD DXF, PDF (every page becomes a sheet), PNG or JPG</p>
                 <div className="ws-drop-btns">
                   <button className="btn btn-accent" onClick={() => fileRef.current?.click()}>Upload drawing</button>
                   <button className="btn btn-secondary" onClick={() => cameraRef.current?.click()}>Take a photo</button>
@@ -643,6 +644,7 @@ export default function Workspace({ store = guestStore, status, projectName = ''
           update={updateMeasurement}
           remove={deleteMeasurement}
           addCategory={(c) => commit((d) => ({ ...d, categories: [...d.categories, c] }))}
+          setMaterials={(materials) => commit((d) => ({ ...d, materials }))}
           answerQuery={(id, answer) =>
             commit((d) => (d.auto ? { ...d, auto: { ...d.auto, queries: d.auto.queries.map((q) => (q.id === id ? { ...q, answer } : q)) } } : d))
           }
@@ -817,6 +819,7 @@ const ICONS: Record<string, string> = {
   cash: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   sheet: 'M5 3h14v18H5zM9 3v18M5 8h14M5 13h14',
   boq: 'M4 4h16v16H4zM4 9h16M9 9v11M4 14h16',
+  blocks: 'M3 5h18v14H3zM3 12h18M12 5v7M8 12v7M16 12v7',
   download: 'M12 4v12m0 0-4-4m4 4 4-4M4 20h16',
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
 };

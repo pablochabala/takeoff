@@ -37,7 +37,7 @@ export async function pushProject(userId: string, projectId: string): Promise<Pr
     client: meta.client || null,
     site_location: meta.siteLocation || null,
     project_date: meta.projectDate || null,
-    settings: { categories: doc.categories },
+    settings: { categories: doc.categories, auto: doc.auto, materials: doc.materials },
     updated_at: meta.updatedAt,
     created_at: meta.createdAt,
   });
@@ -68,7 +68,7 @@ export async function pushProject(userId: string, projectId: string): Promise<Pr
         storage_path: paths[s.id] ?? null,
         width_px: s.width,
         height_px: s.height,
-        scale: { scale: s.scale, pxPerPaperMm: s.pxPerPaperMm },
+        scale: { scale: s.scale, pxPerPaperMm: s.pxPerPaperMm, scaleSource: s.scaleSource, text: s.text, cad: s.cad },
         regions: s.regions,
         updated_at: meta.updatedAt,
       })),
@@ -92,7 +92,12 @@ export async function pushProject(userId: string, projectId: string): Promise<Pr
         waste_pct: m.wastePct,
         unit_rate: m.rateUsd,
         depth_m: m.depthM,
-        geometry: { points: m.points, holes: m.holes },
+        geometry: {
+          points: m.points,
+          holes: m.holes,
+          // Auto takeoff figures have no columns of their own
+          extra: { source: m.source, dims: m.dims, deduct: m.deduct, unit: m.unit, working: m.working, confidence: m.confidence, ref: m.ref, element: m.element, step: m.step, queryIds: m.queryIds },
+        },
         sort_order: i,
         updated_at: meta.updatedAt,
       })),
@@ -133,7 +138,7 @@ type ProjectRow = {
   client: string | null;
   site_location: string | null;
   project_date: string | null;
-  settings: { categories?: string[] } | null;
+  settings: { categories?: string[]; auto?: TakeoffDoc['auto']; materials?: TakeoffDoc['materials'] } | null;
   updated_at: string;
   created_at: string;
 };
@@ -187,6 +192,9 @@ async function downloadProject(userId: string, r: ProjectRow) {
       height: s.height_px,
       pxPerPaperMm: s.scale?.pxPerPaperMm ?? null,
       scale: s.scale?.scale ?? null,
+      scaleSource: s.scale?.scaleSource,
+      text: s.scale?.text,
+      cad: s.scale?.cad,
       regions: s.regions ?? [],
     });
   }
@@ -204,8 +212,9 @@ async function downloadProject(userId: string, r: ProjectRow) {
     depthM: m.depth_m == null ? null : Number(m.depth_m),
     points: m.geometry?.points ?? [],
     holes: m.geometry?.holes ?? [],
+    ...(m.geometry?.extra ?? {}),
   }));
-  const doc: TakeoffDoc = { sheets, measurements, categories: r.settings?.categories ?? [...DEFAULT_CATEGORIES] };
+  const doc: TakeoffDoc = { sheets, measurements, categories: r.settings?.categories ?? [...DEFAULT_CATEGORIES], auto: r.settings?.auto, materials: r.settings?.materials };
   const meta: ProjectMeta = {
     id: r.id,
     name: r.name,

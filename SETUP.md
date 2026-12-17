@@ -5,7 +5,7 @@ Stage 1 = accounts (email/password, Google, password reset) + Supabase database 
 ## 1. Create the Supabase project (≈5 min)
 
 1. Go to <https://supabase.com> → **New project**. Pick a region close to Zambia (e.g. *eu-west* or *af-south* if offered). Save the database password somewhere safe.
-2. **SQL Editor → New query** → paste the whole of `supabase/migrations/0001_init.sql` → **Run**. Then do the same with `supabase/migrations/0002_free_app_and_data_collection.sql` and `supabase/migrations/0003_auto_takeoff.sql`. Each should say "Success. No rows returned".
+2. **SQL Editor → New query** → paste the whole of `supabase/migrations/0001_init.sql` → **Run**. Then do the same with `supabase/migrations/0002_free_app_and_data_collection.sql` , `supabase/migrations/0003_auto_takeoff.sql` and `supabase/migrations/0004_autocad_dxf.sql`. Each should say "Success. No rows returned".
 3. **Project Settings → API**: copy the **Project URL** and the **anon public** key.
    *Never copy the `service_role` key into the app.*
 
@@ -110,6 +110,13 @@ npx supabase functions deploy auto-takeoff
 **How it works:** Step 1 finds the views (plan / elevation / section / schedule) and outlines them on the drawing. Step 2 measures in the taking-off order — excavation area and mean girth from the plan first, then substructure, walls, floors, doors & windows, finishes, roof, services. Anything it had to estimate becomes a numbered query in the **Queries** tab; answer them and press **Re-run** for a more accurate takeoff.
 
 **Test:** open a project → upload the Angolan Consulate PDF → **✦ Auto takeoff** → Step 1 → Step 2 → compare with your Excel takeoff (mean girth 55.95 m, trench excavation 25.18 m³, slab 8.46 m³…).
+
+## 4d. AutoCAD drawings and the material schedule
+
+- **Upload DXF, not DWG.** In AutoCAD: `SAVEAS` → *AutoCAD DXF (\*.dxf)*. The DXF is drawn at true size, so no scale has to be set.
+- **Layers matter.** Put walls on a layer with "wall" in its name, doors on one with "door", windows on one with "window" or "glaz". Door and window blocks with TAG, WIDTH and HEIGHT attributes are read with their sizes.
+- **Materials tab:** turns the takeoff into an order list. Open *Mixes and allowances* to change the concrete mix, site control, laps and coverage.
+- `npm test` checks the takeoff against the 2-bedroom and VIP Excel sheets, plus the DXF reader and the material rules.
 
 ## 5. Test installing (PWA)
 

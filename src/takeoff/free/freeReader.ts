@@ -1,5 +1,6 @@
+import type { CadFacts } from '../cad/interpret';
 import { categoryColor, uid, type AutoState, type AutoView, type MeasureType, type Measurement, type TakeoffDoc } from '../types';
-import { computeTakeoff, defaultInputs, type QuickInputs } from './engine';
+import { computeTakeoff, defaultInputs, type Opening, type QuickInputs } from './engine';
 import { ocrNumbers, pickOverall } from './ocr';
 import { detectViews, readSchedule, readSpecs, readStatedArea } from './readText';
 
@@ -31,10 +32,15 @@ export async function readDrawings(doc: TakeoffDoc, blobs: Map<string, Blob>, sh
   if (area) facts.push(`Stated building area: ${area} m²`);
   inputs.statedArea = area;
 
+  // ── AutoCAD file: the walls are measured, so nothing has to be guessed from a picture ──
+  const cad = sheets.map((s) => s.cad).find((c) => c?.plan) ?? null;
+  if (cad) applyCad(cad, inputs, facts);
+  else for (const s of sheets) if (s.cad) facts.push(`${s.name}: no walls recognised. Put walls on a layer with “wall” in its name.`);
+
   // ── Floor plan: overall length and width by OCR ──
   const floor = found.find((v) => v.kind === 'plan' && /FLOOR/i.test(v.name)) ?? found.find((v) => v.kind === 'plan' && !/ROOF|FOUNDATION|SITE/i.test(v.name));
   const floorBlob = floor ? blobs.get(floor.sheetId) : sheets[0] && blobs.get(sheets[0].id);
-  if (floorBlob) {
+  if (floorBlob && !cad) {
     const pad = 0.04;
     const box: [number, number, number, number] = floor
       ? [Math.max(0, floor.bbox[0] - pad), Math.max(0, floor.bbox[1] - pad), Math.min(1, floor.bbox[2] + pad), Math.min(1, floor.bbox[3] + pad)]
@@ -54,7 +60,7 @@ export async function readDrawings(doc: TakeoffDoc, blobs: Map<string, Blob>, sh
 
   // ── Internal walls: rule of thumb until the engineer measures them ──
   const mgExt = 2 * (inputs.L.value + inputs.W.value) - 4 * inputs.t.value;
-  inputs.intLen = {
+  if (!cad) inputs.intLen = {
     value: Math.round(mgExt * 0.5 * 100) / 100,
     source: 'assumed',
     note: 'Estimated as half the external centre line (typical small house). Add up the actual internal walls from the floor plan.',
@@ -69,7 +75,7 @@ export async function readDrawings(doc: TakeoffDoc, blobs: Map<string, Blob>, sh
   const roof = found.find((v) => v.kind === 'plan' && /ROOF/i.test(v.name));
   const roofBlob = roof && blobs.get(roof.sheetId);
   let roofRead = false;
-  if (roofBlob && inputs.L.value) {
+  if (roofBlob && inputs.L.value && !cad) {
     const nums = await ocrNumbers(roofBlob, (msg) => onProgress(`Roof plan: ${msg}`), [0, 0, 1, 1], [0]);
     const Lmm = inputs.L.value * 1000;
     const cands = nums.filter((n) => n.dir === 'h' && n.value >= Lmm * 0.8 && n.value <= Lmm * 1.4).map((n) => n.value);
@@ -91,6 +97,46 @@ export async function readDrawings(doc: TakeoffDoc, blobs: Map<string, Blob>, sh
   inputs.verandah.note = 'Verandah slabs outside the walls that also get hardcore (floor plan). 0 if none.';
   inputs.pitch.note = 'Assumed 10°. Check the section for the roof pitch.';
   return { views, inputs, facts };
+}
+
+/** Use the walls and openings measured from an AutoCAD file. */
+function applyCad(cad: CadFacts, inputs: QuickInputs, facts: string[]) {
+  const p = cad.plan!;
+  const how = p.fromWallLayer ? 'Measured from the wall layers' : 'Measured from parallel lines — no wall layer was found, so please check';
+  const f = (value: number, note: string) => ({ value: Math.round(value * 1000) / 1000, source: p.fromWallLayer ? ('cad' as const) : ('assumed' as const), note });
+  inputs.L = f(p.L, how);
+  inputs.W = f(p.W, how);
+  inputs.t = f(p.t, 'Distance between the two faces of the external walls');
+  inputs.ti = f(p.ti, 'Distance between the two faces of the internal walls');
+  inputs.intLen = f(p.intLen, 'Internal wall centre lines added up, across door openings');
+  if (p.closed) inputs.measured = { area: p.area, girth: p.extLen };
+  else inputs.W.note += '. The external walls do not form a closed outline, so a plain rectangle was used';
+
+  facts.push(`AutoCAD drawing in ${cad.units}${cad.unitsNote ? ` — ${cad.unitsNote}` : ''}`);
+  facts.push(`Walls: external centre line ${p.extLen.toFixed(2)} m, internal ${p.intLen.toFixed(2)} m, area ${p.area.toFixed(2)} m²`);
+  facts.push(`Layers: ${cad.layers.slice(0, 12).map((l) => `${l.name} (${l.role})`).join(', ')}`);
+  if (cad.overridden.length) facts.push(`⚠ Dimensions typed over in AutoCAD that disagree with the drawing: ${cad.overridden.join('; ')}`);
+  const skipped = Object.entries(cad.skipped);
+  if (skipped.length) facts.push(`Not drawn or measured: ${skipped.map(([k, n]) => `${n} ${k}`).join(', ')}`);
+
+  if (cad.openings.length) {
+    // The plan gives the numbers; the schedule fills in sizes the blocks do not carry.
+    const schedule = inputs.openings;
+    inputs.openings = cad.openings.map((o): Opening => {
+      const row = schedule.find((s) => s.source === 'text' && s.tag.split(/\s*,\s*/).includes(o.tag.toUpperCase()));
+      const w = o.w ?? row?.w;
+      const h = o.h ?? row?.h;
+      return {
+        tag: o.tag,
+        kind: o.kind,
+        count: o.count,
+        w: w ?? (o.kind === 'door' ? 0.9 : 1.2),
+        h: h ?? (o.kind === 'door' ? 2.1 : 1.2),
+        source: w && h ? 'cad' : 'assumed',
+        note: w && h ? undefined : w ? `Width ${Math.round(w * 1000)} measured on the plan; a plan does not show the height, so it was assumed.` : undefined,
+      };
+    });
+  }
 }
 
 const TYPE_OF: Record<string, MeasureType> = { m: 'linear', m2: 'area', m3: 'volume', No: 'count', Item: 'count' };

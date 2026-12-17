@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "test": "node scripts/test-takeoff.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.46.1",

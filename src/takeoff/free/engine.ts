@@ -9,7 +9,7 @@ import type { AutoQuery, KeyFigure } from '../types';
 // Outline: a main rectangle L × W plus any number of projecting pieces (l along the wall × d out).
 // Each projection adds l × d to the areas and 2 × d to the girth (Willis, "Applied Mensuration").
 
-export type Source = 'text' | 'ocr' | 'assumed' | 'engineer';
+export type Source = 'text' | 'ocr' | 'cad' | 'assumed' | 'engineer';
 
 export type Field<T = number> = { value: T; source: Source; note?: string };
 
@@ -45,9 +45,11 @@ export type QuickInputs = {
   pieces: Piece[];
   /** "TOTAL BUILDING AREA" written on the drawing, used to check the outline. */
   statedArea?: number | null;
+  /** Outline measured from CAD walls: used instead of L × W + pieces until the engineer edits the outline. */
+  measured?: { area: number; girth: number };
 };
 
-export type FieldKey = Exclude<keyof QuickInputs, 'openings' | 'pieces' | 'statedArea'>;
+export type FieldKey = Exclude<keyof QuickInputs, 'openings' | 'pieces' | 'statedArea' | 'measured'>;
 
 export type FreeItem = {
   step: number;
@@ -79,7 +81,7 @@ export const FIELD_LABELS: Record<FieldKey, { label: string; unit: string; hint:
   fwallH: { label: 'Foundation wall height', unit: 'm', hint: 'Top of footing to DPC', view: 'Section' },
   hardcore: { label: 'Hardcore thickness', unit: 'm', hint: '', view: 'Section / foundation detail' },
   slab: { label: 'Floor slab thickness', unit: 'm', hint: '', view: 'Section / foundation detail' },
-  verandah: { label: 'Verandah / external slab area', unit: 'm²', hint: 'Areas outside the walls that also get hardcore', view: 'Floor plan' },
+  verandah: { label: 'Verandah / external slab area', unit: 'm²', hint: 'Only slabs outside the length × width entered above', view: 'Floor plan' },
   wallH: { label: 'Wall height (DPC to top of ring beam)', unit: 'm', hint: '', view: 'Section / elevation' },
   rbD: { label: 'Ring beam depth', unit: 'm', hint: '', view: 'Section' },
   parapetH: { label: 'Parapet height above ring beam', unit: 'm', hint: '0 if no parapet', view: 'Elevation / section' },
@@ -142,13 +144,14 @@ export function computeTakeoff(inp: QuickInputs): { items: FreeItem[]; keyFigure
     queries.push({ ...q, id, affects: '' });
   };
   // Outline check first: it affects nearly everything.
-  const footprint = L * W + pieces.reduce((s, p) => s + p.l * p.d, 0);
+  const measured = inp.measured;
+  const footprint = measured?.area ?? L * W + pieces.reduce((s, p) => s + p.l * p.d, 0);
   if (inp.statedArea && L > 0 && W > 0 && Math.abs(inp.statedArea - footprint) / footprint > 0.05) {
     ask('outline', {
       question: 'Check the building outline — is it a plain rectangle?',
       why: `The drawing states a building area of ${inp.statedArea} m², but the outline used gives ${f(footprint)} m². The building may have recesses or projections (verandahs, wings).`,
       ref: 'Floor plan',
-      assumed: pieces.length ? `${f(L)} × ${f(W)} plus ${pieces.length} piece(s)` : `Rectangle ${f(L)} × ${f(W)}`,
+      assumed: measured ? 'Outline measured from the CAD walls' : pieces.length ? `${f(L)} × ${f(W)} plus ${pieces.length} piece(s)` : `Rectangle ${f(L)} × ${f(W)}`,
     });
   }
   (Object.keys(FIELD_LABELS) as FieldKey[]).forEach((k) => {
@@ -178,12 +181,20 @@ export function computeTakeoff(inp: QuickInputs): { items: FreeItem[]; keyFigure
   const Wf = W + (fw - t);
   const pieceGirth = pieces.reduce((s, p) => s + 2 * p.d, 0);
   const pieceArea = pieces.reduce((s, p) => s + p.l * p.d, 0);
-  const cl = 2 * (L + W) - 4 * t + pieceGirth; // external wall centre line = external foundation centre line
+  const cl = measured?.girth ?? 2 * (L + W) - 4 * t + pieceGirth; // external wall centre line = external foundation centre line
   const clWalls = cl + intLen;
   const clFound = cl + intF;
-  const topsoilArea = Lf * Wf + pieceArea;
+  // Area of the outline moved out by `by` all round (exact for a rectangle: (L + 2·by)(W + 2·by)).
+  const grown = (by: number) => footprint + (cl + 4 * t) * by + 4 * by * by;
+  const topsoilArea = measured ? grown((fw - t) / 2) : Lf * Wf + pieceArea;
   const exc = Math.max(0, fdepth - topsoil);
   const floorArea = Math.max(0, footprint - cl * t - intLen * ti);
+  // Slab, DPM and mesh run to the outer face of the (thicker) foundation wall; hardcore sits between those walls.
+  const over = tf - t;
+  const slabArea = grown(over / 2);
+  const slabDims = measured || pieces.length ? [r2(slabArea)] : [r2(L + over), r2(W + over)];
+  const slabWork = `To outer face of ${Math.round(tf * 1000)}mm foundation walls = ${f(slabArea)} m²`;
+  const hardcoreArea = Math.max(0, slabArea - clFound * tf);
   const doors = inp.openings.filter((o) => o.kind === 'door');
   const windows = inp.openings.filter((o) => o.kind === 'window');
   const doorWidths = doors.reduce((s, o) => s + o.count * o.w, 0);
@@ -197,7 +208,7 @@ export function computeTakeoff(inp: QuickInputs): { items: FreeItem[]; keyFigure
       label: 'Topsoil / site clearance area',
       value: r2(topsoilArea),
       unit: 'm2',
-      working: `Main piece: (${f(L)} + ${f(fw)} − ${f(t)}) × (${f(W)} + ${f(fw)} − ${f(t)}) = ${f(Lf)} × ${f(Wf)}${pieceText}`,
+      working: measured ? `Outline measured from CAD, ${f(footprint)} m², plus foundation spread ${f((fw - t) / 2)} all round` : `Main piece: (${f(L)} + ${f(fw)} − ${f(t)}) × (${f(W)} + ${f(fw)} − ${f(t)}) = ${f(Lf)} × ${f(Wf)}${pieceText}`,
       ref: 'Floor / foundation plan',
       queryIds: qOutline('fw', 't'),
     },
@@ -205,7 +216,7 @@ export function computeTakeoff(inp: QuickInputs): { items: FreeItem[]; keyFigure
       label: 'External walls centre line (mean girth)',
       value: r2(cl),
       unit: 'm',
-      working: `2/(${f(L)} + ${f(W)}) = ${f(2 * (L + W))}; less 4/2/½/${f(t)} = ${f(4 * t)}${pieceGirth ? `; add projections 2/${pieces.map((p) => f(p.d)).join(' + 2/')}` : ''} = ${f(cl)}`,
+      working: measured ? `Measured along the external wall centre lines in the CAD drawing = ${f(cl)}` : `2/(${f(L)} + ${f(W)}) = ${f(2 * (L + W))}; less 4/2/½/${f(t)} = ${f(4 * t)}${pieceGirth ? `; add projections 2/${pieces.map((p) => f(p.d)).join(' + 2/')}` : ''} = ${f(cl)}`,
       ref: 'Floor plan',
       queryIds: qOutline('t'),
     },
@@ -229,7 +240,7 @@ export function computeTakeoff(inp: QuickInputs): { items: FreeItem[]; keyFigure
 
   // ── SUBSTRUCTURE ──
   const S = 'Substructure';
-  add({ element: S, section: 'Substructure', name: `Excavate topsoil ${mm(topsoil)}mm`, description: `Excavate to remove topsoil average ${mm(topsoil)}mm deep including foundation spread`, unit: 'm2', dims: [r2(Lf), r2(Wf)], working: 'Main piece of the foundation outline', queryIds: qOutline('fw', 't', 'topsoil') });
+  add({ element: S, section: 'Substructure', name: `Excavate topsoil ${mm(topsoil)}mm`, description: `Excavate to remove topsoil average ${mm(topsoil)}mm deep including foundation spread`, unit: 'm2', dims: measured ? [r2(topsoilArea)] : [r2(Lf), r2(Wf)], working: measured ? 'Measured outline plus foundation spread' : 'Main piece of the foundation outline', queryIds: qOutline('fw', 't', 'topsoil') });
   for (const p of pieces) add({ element: S, section: 'Substructure', name: `Excavate topsoil — ${p.name}`, description: 'Topsoil to projecting piece', unit: 'm2', dims: [r2(p.l), r2(p.d)], working: 'Projecting piece', queryIds: qOutline('topsoil') });
   add({ element: S, section: 'Substructure', name: 'Disposal of topsoil', description: 'Load and deposit excavated topsoil in spoil heaps on site', unit: 'm3', dims: [r2(topsoilArea), topsoil], working: 'Topsoil area × depth', queryIds: qOutline('fw', 't', 'topsoil') });
   add({ element: S, section: 'Substructure', name: 'Excavate foundation trenches', description: 'Excavate foundation trenches commencing at stripped level, not exceeding 1.5m deep', unit: 'm3', dims: [r2(clFound), fw, r2(exc)], working: `Centre line ${f(clFound)} × width ${f(fw)} × depth ${f(exc)}`, queryIds: qF('fw', 'fdepth', 'topsoil') });
@@ -245,11 +256,11 @@ export function computeTakeoff(inp: QuickInputs): { items: FreeItem[]; keyFigure
   const bfW = r2(Math.max(0, fw - tf)), bfH = r2(Math.max(0, fwallH - hc));
   add({ element: S, section: 'Substructure', name: 'Backfill to trenches', description: 'Return, fill and ram selected excavated material around foundation walls', unit: 'm3', dims: [r2(clFound), bfW, bfH], working: `Width ${f(fw)} − ${f(tf)} = ${f(bfW)}; height: wall ${f(fwallH)} − hardcore ${f(hc)} = ${f(bfH)}`, queryIds: qF('fw', 'tf', 'fwallH', 'hardcore') });
   add({ element: S, section: 'Substructure', name: 'Disposal of surplus excavated material', description: 'Load and cart away surplus excavated material', unit: 'm3', dims: [r2(clFound * fw * exc - clFound * bfW * bfH)], working: 'Trench excavation less backfill', queryIds: qF('fw', 'tf', 'fdepth', 'topsoil', 'fwallH', 'hardcore') });
-  add({ element: S, section: 'Substructure', name: `Hardcore filling ${mm(hc)}mm`, description: `${mm(hc)}mm well-compacted hardcore filling under floors${ver > 0 ? ' and verandahs' : ''}`, unit: 'm3', dims: [r2(floorArea + ver), hc], working: `Floor area inside walls ${f(floorArea)}${ver > 0 ? ` + verandahs ${f(ver)}` : ''}`, queryIds: qW('ti', 'hardcore', 'verandah') });
-  add({ element: S, section: 'Substructure', name: 'Damp proof membrane', description: '250 micron polythene DPM under floor slab, laps not less than 150mm', unit: 'm2', dims: [r2(footprint)], working: `Building footprint ${f(L)} × ${f(W)}${pieceText}`, queryIds: qOutline() });
-  add({ element: S, section: 'Concrete', name: 'Mesh reinforcement to slab', description: 'Fabric reinforcement (Conforce ref. 193) in floor slab', unit: 'm2', dims: [r2(footprint)], working: 'Building footprint', queryIds: qOutline() });
+  add({ element: S, section: 'Substructure', name: `Hardcore filling ${mm(hc)}mm`, description: `${mm(hc)}mm well-compacted hardcore filling under floors${ver > 0 ? ' and verandahs' : ''}`, unit: 'm3', dims: [r2(hardcoreArea + ver), hc], working: `Slab ${f(slabArea)} less foundation walls ${f(clFound)} × ${f(tf)} = ${f(hardcoreArea)}${ver > 0 ? ` + verandahs ${f(ver)}` : ''}`, queryIds: qF('tf', 'hardcore', 'verandah') });
+  add({ element: S, section: 'Substructure', name: 'Damp proof membrane', description: '250 micron polythene DPM under floor slab, laps not less than 150mm', unit: 'm2', dims: slabDims, working: slabWork, queryIds: qOutline('t', 'tf') });
+  add({ element: S, section: 'Concrete', name: 'Mesh reinforcement to slab', description: 'Fabric reinforcement (Conforce ref. 193) in floor slab', unit: 'm2', dims: slabDims, working: slabWork, queryIds: qOutline('t', 'tf') });
   add({ element: S, section: 'Concrete', name: 'Formwork to slab edges', description: 'Formwork to edges of floor slab not exceeding 250mm high', unit: 'm', dims: [r2(cl)], working: 'External centre line', queryIds: qOutline('t') });
-  add({ element: S, section: 'Concrete', name: `Concrete floor slab ${mm(slab)}mm`, description: `${mm(slab)}mm concrete class 25MPa surface bed`, unit: 'm3', dims: [r2(footprint), slab], working: 'Building footprint × thickness', queryIds: qOutline('slab') });
+  add({ element: S, section: 'Concrete', name: `Concrete floor slab ${mm(slab)}mm`, description: `${mm(slab)}mm concrete class 25MPa surface bed`, unit: 'm3', dims: [...slabDims, slab], working: slabWork, queryIds: qOutline('t', 'tf', 'slab') });
 
   // ── WALLS ──
   const Wl = 'Walls';

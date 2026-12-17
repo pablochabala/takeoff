@@ -47,7 +47,7 @@ export function Privacy() {
       <table className="legal-table">
         <thead><tr><th>Category</th><th>Examples</th><th>When</th></tr></thead>
         <tbody>
-          <tr><td>Drawings you upload</td><td>A copy of each PDF, PNG, JPG or camera photo you upload, with its file name, size and page dimensions</td><td>When you upload</td></tr>
+          <tr><td>Drawings you upload</td><td>A copy of each PDF, AutoCAD DXF, PNG, JPG or camera photo you upload, with its file name, size and page dimensions</td><td>When you upload</td></tr>
           <tr><td>Takeoff &amp; accuracy data</td><td>Scales you set (preset or calibrated, including the points and known length used), measurement shapes and coordinates, measurement types, categories, names, descriptions, depths, timesing, waste percentages, the calculated quantities, edits, corrections, deletions, undo/redo</td><td>As you work</td></tr>
           <tr><td>Auto takeoff data</td><td>The page images and text sent for automatic takeoff, and the takeoff the AI returns (items, dimensions, assumptions), plus run time and usage counts</td><td>When you use Auto takeoff</td></tr>
           <tr><td>Usage information</td><td>Which tools and pages you use, export attempts, session start time, app version</td><td>As you work</td></tr>

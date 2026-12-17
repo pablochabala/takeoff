@@ -18,6 +18,7 @@ const GROUPS: Array<{ title: string; fields: FieldKey[] }> = [
 const SOURCE_LABEL: Record<Source, string> = {
   text: 'Read from drawing',
   ocr: 'Read by OCR',
+  cad: 'Measured in CAD',
   assumed: 'Assumed — confirm',
   engineer: 'Entered by you',
 };
@@ -71,8 +72,9 @@ export default function FreeDialog({
     }
   }
 
+  // Changing the outline by hand replaces the one measured from CAD.
   const setField = (k: FieldKey, value: number) =>
-    setInputs((p) => (p ? { ...p, [k]: { ...p[k], value, source: 'engineer' } as Field } : p));
+    setInputs((p) => (p ? { ...p, ...(k === 'L' || k === 'W' ? { measured: undefined } : {}), [k]: { ...p[k], value, source: 'engineer' } as Field } : p));
   const setOpening = (i: number, patch: Partial<Opening>) =>
     setInputs((p) => (p ? { ...p, openings: p.openings.map((o, j) => (j === i ? { ...o, ...patch, source: 'engineer', note: undefined } : o)) } : p));
   const setPiece = (i: number, patch: Partial<Piece>) =>
@@ -108,7 +110,7 @@ export default function FreeDialog({
                 </label>
               ))}
             </div>
-            <p className="muted small">Takes about 1–2 minutes (reading dimensions is done on your device). Works best with CAD PDFs; photos are read less reliably.</p>
+            <p className="muted small">An AutoCAD DXF is measured in seconds from the walls themselves. A PDF takes about 1–2 minutes; photos are read less reliably.</p>
             <div className="modal-actions">
               <button className="btn btn-accent" disabled={!picked.length} onClick={read}>Read drawings</button>
               <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
@@ -179,7 +181,7 @@ export default function FreeDialog({
                 <legend>Building outline — extra pieces</legend>
                 <p className="kf-note">
                   For L-shaped or stepped buildings: enter the main rectangle above, then each projecting piece here (length along the wall × how far it sticks out).
-                  {inputs.statedArea ? ` The drawing states a building area of ${inputs.statedArea} m²; the outline now gives ${(inputs.L.value * inputs.W.value + inputs.pieces.reduce((t, p) => t + p.l * p.d, 0)).toFixed(2)} m².` : ''}
+                  {inputs.statedArea ? ` The drawing states a building area of ${inputs.statedArea} m²; the outline now gives ${(inputs.measured?.area ?? inputs.L.value * inputs.W.value + inputs.pieces.reduce((t, p) => t + p.l * p.d, 0)).toFixed(2)} m².` : ''}
                 </p>
                 {inputs.pieces.length > 0 && (
                   <table className="open-table">
@@ -198,7 +200,7 @@ export default function FreeDialog({
                     </tbody>
                   </table>
                 )}
-                <button className="btn btn-secondary small-btn" onClick={() => setInputs({ ...inputs, pieces: [...inputs.pieces, { name: `Piece ${inputs.pieces.length + 1}`, l: 0, d: 0, source: 'engineer' }] })}>
+                <button className="btn btn-secondary small-btn" onClick={() => setInputs({ ...inputs, measured: undefined, pieces: [...inputs.pieces, { name: `Piece ${inputs.pieces.length + 1}`, l: 0, d: 0, source: 'engineer' }] })}>
                   + Add projecting piece
                 </button>
               </fieldset>

@@ -14,9 +14,11 @@ import {
   toDisplay,
   unitFor,
 } from './geometry';
+import MaterialsTab from './MaterialsTab';
+import type { MaterialSettings } from './materials';
 import type { AutoQuery, Currency, Measurement, SheetMeta, TakeoffDoc, UnitSystem } from './types';
 
-export type PanelTab = 'items' | 'dims' | 'boq' | 'queries';
+export type PanelTab = 'items' | 'dims' | 'boq' | 'materials' | 'queries';
 
 /** Taking-off headings in order (matches the Auto takeoff prompt). */
 const ELEMENTS = ['Substructure', 'Walls', 'Floors', 'Windows & Doors', 'Internal Finishes', 'External Finishes', 'Metalwork', 'Roof', 'Reinforced Concrete', 'Services', 'External Works'];
@@ -35,6 +37,7 @@ type Props = {
   update: (id: string, patch: Partial<Measurement>) => void;
   remove: (id: string) => void;
   addCategory: (c: string) => void;
+  setMaterials: (s: MaterialSettings) => void;
   answerQuery: (id: string, answer: string) => void;
   onRerun: () => void;
 };
@@ -58,6 +61,7 @@ export default function Panel(p: Props) {
             ['items', `Measurements (${p.doc.measurements.length})`],
             ['dims', 'Dimension paper'],
             ['boq', 'BOQ'],
+            ['materials', 'Materials'],
             ...(queries.length ? [['queries', `⚠ Queries (${open})`] as const] : []),
           ] as const
         ).map(([k, l]) => (
@@ -70,6 +74,7 @@ export default function Panel(p: Props) {
         {p.tab === 'items' && <Items {...p} sheetOf={sheetOf} />}
         {p.tab === 'dims' && <DimPaper doc={p.doc} units={p.prefs.units} sheetOf={sheetOf} />}
         {p.tab === 'boq' && <Boq doc={p.doc} prefs={p.prefs} setRate={p.setRate} sheetOf={sheetOf} />}
+        {p.tab === 'materials' && <MaterialsTab doc={p.doc} setSettings={p.setMaterials} />}
         {p.tab === 'queries' && <Queries queries={queries} doc={p.doc} answer={p.answerQuery} onRerun={p.onRerun} />}
       </div>
     </aside>

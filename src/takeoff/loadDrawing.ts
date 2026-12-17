@@ -93,7 +93,9 @@ export async function loadFiles(files: FileList | File[], camera = false, onProg
   for (const f of Array.from(files)) {
     if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) out.push(...(await loadPdf(f, onProgress)));
     else if (/^image\/(png|jpe?g)$/i.test(f.type) || /\.(png|jpe?g)$/i.test(f.name)) out.push(await loadImage(f, camera));
-    else throw new Error(`${f.name}: only PDF, PNG and JPG drawings are supported.`);
+    else if (/\.dxf$/i.test(f.name)) out.push(await (await import('./cad/loadDxf')).loadDxf(f, onProgress));
+    else if (/\.dwg$/i.test(f.name)) throw new Error(`${f.name}: DWG is AutoCAD’s private format and can’t be opened in a browser. In AutoCAD type SAVEAS, choose “AutoCAD DXF (*.dxf)”, then upload the DXF.`);
+    else throw new Error(`${f.name}: only PDF, AutoCAD DXF, PNG and JPG drawings are supported.`);
   }
   return out;
 }

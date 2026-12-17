@@ -1,4 +1,7 @@
+import type { CadFacts } from './cad/interpret';
 import type { QuickInputs } from './free/engine';
+import type { MaterialSettings } from './materials';
+
 export type Pt = { x: number; y: number };
 
 /** Real-world metres represented by one image pixel. */
@@ -13,7 +16,7 @@ export type TextItem = { s: string; x: number; y: number; w: number; h: number; 
 export type SheetMeta = {
   id: string;
   name: string;
-  source: 'pdf' | 'png' | 'jpg' | 'camera';
+  source: 'pdf' | 'png' | 'jpg' | 'camera' | 'dxf';
   width: number;
   height: number;
   /** Known for PDFs (from page size); lets preset scales like 1:50 work without calibrating. */
@@ -24,6 +27,8 @@ export type SheetMeta = {
   text?: TextItem[];
   /** How the current sheet scale was obtained. */
   scaleSource?: 'auto' | 'preset' | 'calibrated';
+  /** AutoCAD files only: layers, walls and openings measured from the geometry. */
+  cad?: CadFacts;
 };
 
 export type MeasureType = 'linear' | 'area' | 'count' | 'volume';
@@ -99,6 +104,8 @@ export type TakeoffDoc = {
   categories: string[];
   /** Latest Auto takeoff: views found, key figures (waste calculations) and engineer queries. */
   auto?: AutoState;
+  /** Mixes and allowances for the material schedule. */
+  materials?: MaterialSettings;
 };
 
 export type UnitSystem = 'metric' | 'imperial';

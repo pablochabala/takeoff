@@ -80,7 +80,7 @@ export default function Dashboard() {
       ) : projects.length === 0 ? (
         <div className="card empty">
           <h3>No projects yet</h3>
-          <p className="muted">Create a project, then upload its drawings (PDF, PNG, JPG or a photo).</p>
+          <p className="muted">Create a project, then upload its drawings (AutoCAD DXF, PDF, PNG, JPG or a photo).</p>
           <button className="btn btn-primary" onClick={() => setForm({ mode: 'new' })}>+ New project</button>
         </div>
       ) : (
